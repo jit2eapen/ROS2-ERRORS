@@ -1,0 +1,85 @@
+# colcon build vs colcon build --symlink-install
+
+When working with **ROS 2 workspaces**, `colcon build` is used to build packages.  
+The `--symlink-install` option changes how the files are installed and is very useful during development.
+
+---
+
+## 1. colcon build
+
+```bash
+colcon build
+```
+
+**Behavior:**
+- Compiles packages.
+- **Copies** files from `src/` to `install/`.
+- Changes in `src/` **do not automatically reflect** in the workspace.
+- Rebuild is needed if you edit source files.
+
+**Example:**
+```
+src/my_package/launch/sim.launch.py  →  install/my_package/share/my_package/launch/sim.launch.py
+```
+Editing `sim.launch.py` in `src/` does **not** affect the installed version until rebuild.
+
+---
+
+## 2. colcon build --symlink-install
+
+```bash
+colcon build --symlink-install
+```
+
+**Behavior:**
+- Compiles packages.
+- Creates **symbolic links** from `install/` to `src/`.
+- Changes in **interpreted files** are automatically reflected:
+  - Python scripts (`.py`)
+  - Launch files (`.launch.py`)
+  - Config files (`.yaml`, `.srv` sometimes)
+- **Compiled files** (C++ `.cpp`, generated `.msg`/`.srv`) **still require rebuild**.
+
+**Example Workspace Structure:**
+```
+install/my_package/share/my_package/launch/sim.launch.py → src/my_package/launch/sim.launch.py
+```
+
+Editing `sim.launch.py` immediately affects the workspace without rebuilding.
+
+---
+
+## 3. What changes require rebuild even with symlinks
+
+| File Type | Need Rebuild? | Reason |
+|-----------|---------------|--------|
+| Python `.py` | ❌ | Interpreted, symlinked |
+| Launch `.launch.py` | ❌ | Interpreted, symlinked |
+| Config `.yaml` | ❌ | Symlinked, automatically reflected |
+| C++ `.cpp` | ✅ | Compiled binary, must rebuild |
+| Custom messages `.msg` / `.srv` | ✅ | Generates code, must rebuild |
+| New package | ✅ | Must build for colcon to detect |
+
+---
+
+## 4. Tips
+
+- Use `--symlink-install` **during development** to see changes instantly.  
+- For **production or final builds**, a normal `colcon build` is fine.  
+- To rebuild only one package:
+
+```bash
+colcon build --packages-select <package_name> --symlink-install
+```
+
+---
+
+## 5. Summary
+
+- **Without symlink:** changes in source → rebuild needed.  
+- **With symlink:** Python/launch/config changes → reflected immediately.  
+- **C++ or generated files:** always require rebuild.
+
+---
+
+This workflow is especially useful when working with **TurtleBot3, Navigation2, or SLAM packages** in ROS 2.
